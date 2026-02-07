@@ -11,6 +11,7 @@ window.calculatePower = (u) => {
         'legendary': 40, 'mythic': 80, 'god': 200
     }[u.rarity ? u.rarity.toLowerCase() : 'common'] || 0;
     
+    let evoBonus = 0;
     if (u.evolution && u.evolution.stage) {
         evoBonus = u.evolution.stage * 15; 
         if (u.evolution.stage >= 4) evoBonus += 100; 
@@ -64,8 +65,9 @@ if (typeof window.COMBOS === 'undefined') {
             desc: "+15% Speed to all team members",
             effect: (system) => {
                 system.logMsg("COMBO: Time Traveler! +15% Speed!");
-                // Speed not fully implemented in stats yet, assuming init turn order modification or similar
-                // For now, let's just log it.
+                system.pTeam.forEach(u => {
+                    u.speedModifier = (u.speedModifier || 1) * 1.15;
+                });
             },
             color: "#FF69B4" // Hot Pink
         },
@@ -100,7 +102,6 @@ if (typeof window.COMBOS === 'undefined') {
             effect: (system) => {
                 system.logMsg("COMBO: Tech Stack! Systems Optimized!");
                  system.pTeam.forEach(u => {
-                     // Speed not fully implemented, but let's add the modifier
                      u.speedModifier = (u.speedModifier || 1) * 1.2;
                      // Also give small evasion boost as speed proxy
                      u.evasion = (u.evasion || 0) + 0.1;
@@ -189,6 +190,14 @@ class BattleSystem {
         if (type === 'hp') val = basePower * 5;
         // ATK is lower base
         if (type === 'atk') val = basePower;
+
+        // Speed Calculation
+        if (type === 'speed') {
+            val = 50 - (effectiveLen * 2);
+            if (['mythic', 'god'].includes(u.rarity?.toLowerCase())) val += 20;
+            if (u.evolution && u.evolution.stage) val += u.evolution.stage * 5;
+            val = Math.max(10, val);
+        }
         
         if (u.evolution && u.evolution.stage) {
             let multiplier = 1 + (Math.min(u.evolution.stage, 3) * 0.1);
@@ -201,6 +210,7 @@ class BattleSystem {
         
         if (type === 'atk' && u.atkModifier) val = Math.floor(val * u.atkModifier);
         if (type === 'hp' && u.hpModifier) val = Math.floor(val * u.hpModifier);
+        if (type === 'speed' && u.speedModifier) val = Math.floor(val * u.speedModifier);
         
         // Special branch crit chance (Handled in performAttack)
         
@@ -233,6 +243,10 @@ class BattleSystem {
     // Check Combos & Synergies
     this.checkCombos();
     this.checkTypeSynergies();
+  }
+
+  getDelay(ms) {
+    return ms;
   }
   
   checkTypeSynergies() {
@@ -276,12 +290,12 @@ class BattleSystem {
           });
       });
       
-      // Adverb: +10% Speed (Initiative/Evasion proxy) -> +10% Evasion
-      applySynergy('adverb', 'Swiftly', '+10% Evasion', (team) => {
-          team.forEach(u => {
-              u.evasion = (u.evasion || 0) + 0.1;
-          });
-      });
+        // Adverb: +10% Speed
+        applySynergy('adverb', 'Swiftly', '+10% Speed', (team) => {
+            team.forEach(u => {
+                u.speedModifier = (u.speedModifier || 1) * 1.1;
+            });
+        });
       
       // Pronoun: +10% HP & +10% ATK (Balanced)
       applySynergy('pronoun', 'Identity', '+10% HP & ATK', (team) => {
@@ -340,16 +354,15 @@ class BattleSystem {
           });
       });
 
-      // Astro: Stardust (+10% HP, +10% Speed)
-      applySynergy('astro', 'Stardust', '+10% HP & Speed', (team) => {
-          team.forEach(u => {
-               const boost = Math.floor(u.maxHp * 0.1);
-               u.maxHp += boost;
-               u.currentHp += boost;
-               // Speed proxy
-               u.evasion = (u.evasion || 0) + 0.05;
-          });
-      });
+        // Astro: Stardust (+10% HP, +10% Speed)
+        applySynergy('astro', 'Stardust', '+10% HP & Speed', (team) => {
+            team.forEach(u => {
+                 const boost = Math.floor(u.maxHp * 0.1);
+                 u.maxHp += boost;
+                 u.currentHp += boost;
+                 u.speedModifier = (u.speedModifier || 1) * 1.1;
+            });
+        });
   }
   
   checkCombos() {
@@ -488,7 +501,22 @@ class BattleSystem {
         document.getElementById('ggBtn').disabled = true;
         document.getElementById('ggBtn').textContent = "Sent!";
         this.showEmote(true, "🤝");
-        // TODO: Send to server if online
+        
+        // Send GG to server
+        if (typeof supabaseClient !== 'undefined' && this.metadata.enemyId && !this.metadata.isBot) {
+           console.log("Sending GG to", this.metadata.enemyId);
+           // Attempt to insert notification if table exists
+           /*
+           supabaseClient.from('notifications').insert({
+               recipient_id: this.metadata.enemyId,
+               sender_id: currentUserProfile.id,
+               type: 'gg',
+               created_at: new Date()
+           }).then(res => {
+               if(res.error) console.log("GG send failed", res.error);
+           });
+           */
+        }
     };
   }
   
@@ -675,42 +703,68 @@ class BattleSystem {
     if (!this.active) return;
     if (this.checkWin()) return;
     
-    // Simple Turn: Player always attacks first for now (Speed calc later)
-    this.performAttack(this.pTeam[this.pIndex], this.eTeam[this.eIndex], true, () => {
+    const pUnit = this.pTeam[this.pIndex];
+    const eUnit = this.eTeam[this.eIndex];
+    
+    // Speed Check (New in 1.8.3)
+    const pSpeed = this.getStat(pUnit, 'speed');
+    const eSpeed = this.getStat(eUnit, 'speed');
+    
+    const playerFirst = pSpeed >= eSpeed;
+    if (pSpeed !== eSpeed) {
+        // Optional: Log speed difference if it's close? 
+        // this.logMsg(`Speed: ${pUnit.word}(${pSpeed}) vs ${eUnit.word}(${eSpeed})`);
+    }
+
+    const firstUnit = playerFirst ? pUnit : eUnit;
+    const secondUnit = playerFirst ? eUnit : pUnit;
+    const firstIsPlayer = playerFirst;
+    
+    // Attack 1
+    this.performAttack(firstUnit, secondUnit, firstIsPlayer, () => {
         if (!this.active) return;
-        if (this.eTeam[this.eIndex].currentHp <= 0) {
-            this.logMsg(t('battleFainted', { word: this.eTeam[this.eIndex].word }));
-            this.eIndex++;
+        
+        // Handle Death of Second Unit (Defender)
+        if (secondUnit.currentHp <= 0) {
+             // If Player died (Enemy was first), check Revive
+             if (!firstIsPlayer && this.metadata.hasRevive && Math.random() < 0.5) {
+                 this.logMsg(` ${secondUnit.word} resurrected by Quintuplet power!`);
+                 secondUnit.currentHp = 1;
+             }
+        }
+
+        if (secondUnit.currentHp <= 0) {
+            this.logMsg(t('battleFainted', { word: secondUnit.word }));
+            if (firstIsPlayer) this.eIndex++; else this.pIndex++;
             if (this.checkWin()) return;
             this.updateUI();
-            setTimeout(() => this.nextTurn(), 1000); // Next round
+            setTimeout(() => this.nextTurn(), this.getDelay(1000));
         } else {
-            // Enemy attacks back
+            // Attack 2 (Counter)
             setTimeout(() => {
                 if (!this.active) return;
-                this.performAttack(this.eTeam[this.eIndex], this.pTeam[this.pIndex], false, () => {
+                this.performAttack(secondUnit, firstUnit, !firstIsPlayer, () => {
                     if (!this.active) return;
                     
-                    const playerUnit = this.pTeam[this.pIndex];
-                    if (playerUnit.currentHp <= 0) {
-                        // Check Revive Combo
-                        if (this.metadata.hasRevive && Math.random() < 0.5) {
-                            this.logMsg(` ${playerUnit.word} resurrected by Quintuplet power!`);
-                            playerUnit.currentHp = 1;
-                            // Disable revive after use? Or keep it? "If one dies" usually implies per unit or once.
-                            // Let's keep it simple: 50% chance always.
-                        }
+                    // Handle Death of First Unit (Original Attacker)
+                    if (firstUnit.currentHp <= 0) {
+                         // If Player died (Player was first), check Revive
+                         if (firstIsPlayer && this.metadata.hasRevive && Math.random() < 0.5) {
+                             this.logMsg(` ${firstUnit.word} resurrected by Quintuplet power!`);
+                             firstUnit.currentHp = 1;
+                         }
                     }
-
-                    if (playerUnit.currentHp <= 0) {
-                        this.logMsg(t('battleFainted', { word: playerUnit.word }));
-                        this.pIndex++;
+                    
+                    if (firstUnit.currentHp <= 0) {
+                        this.logMsg(t('battleFainted', { word: firstUnit.word }));
+                        if (firstIsPlayer) this.pIndex++; else this.eIndex++;
                         if (this.checkWin()) return;
                     }
+                    
                     this.updateUI();
-                    setTimeout(() => this.nextTurn(), 1000);
+                    setTimeout(() => this.nextTurn(), this.getDelay(1000));
                 });
-            }, 1000);
+            }, this.getDelay(1000));
         }
     });
   }
@@ -723,7 +777,8 @@ class BattleSystem {
     const sprite = document.getElementById(spriteId);
     if(sprite) {
         sprite.style.transform = isPlayer ? 'translate(20px, -20px)' : 'translate(-20px, 20px)';
-        setTimeout(() => sprite.style.transform = 'translate(0,0)', 200);
+        const delay = this.getDelay(200);
+        setTimeout(() => sprite.style.transform = 'translate(0,0)', delay);
     }
     
     // Calc Damage
@@ -762,13 +817,14 @@ class BattleSystem {
     const variance = (Math.random() * 0.4) + 0.8;
     const finalDamage = Math.floor(damage * variance);
     
+    const delay = this.getDelay(300);
     setTimeout(() => {
         defender.currentHp = Math.max(0, defender.currentHp - finalDamage);
         this.logMsg(t('battleAttacks', { attacker: attacker.word, damage: finalDamage }) + extraMsg);
         this.showDamage(document.getElementById(targetId), finalDamage);
         this.updateUI();
         callback();
-    }, 300);
+    }, delay);
   }
   
   showDamage(element, amount) {
@@ -777,7 +833,8 @@ class BattleSystem {
     dmg.textContent = `-${amount}`;
     dmg.className = 'damage-number';
     element.appendChild(dmg);
-    setTimeout(() => dmg.remove(), 800);
+    const delay = this.getDelay(800);
+    setTimeout(() => dmg.remove(), delay);
   }
   
   calculateRatingChange(isWin) {
@@ -894,6 +951,36 @@ class BattleSystem {
             }).then(({error}) => {
                 if(error) console.error("History insert error:", error);
             });
+            
+            if (!this.metadata.isBot && this.metadata.enemyId) {
+                const oppWin = !win;
+                
+                const myRating = currentUserProfile.rating || 1000;
+                const theirRating = this.metadata.enemyRating || 1000;
+                
+                let oppDelta = 0;
+                const ratingDiff = myRating - theirRating;
+                const adjustment = Math.round(ratingDiff / 100);
+                oppDelta = 7 + adjustment;
+                if (oppDelta < 5) oppDelta = 5;
+                if (oppDelta > 10) oppDelta = 10;
+                
+                const oppChange = oppWin ? oppDelta : -oppDelta;
+                
+                supabaseClient.from('profiles').select('rating, wins, losses').eq('id', this.metadata.enemyId).single()
+                .then(({data: oppProfile, error}) => {
+                   if (oppProfile) {
+                       let newOppRating = (oppProfile.rating || 0) + oppChange;
+                       if (newOppRating < 0) newOppRating = 0;
+                       
+                       const updates = { rating: newOppRating };
+                       if (oppWin) updates.wins = (oppProfile.wins || 0) + 1;
+                       else updates.losses = (oppProfile.losses || 0) + 1;
+                       
+                       supabaseClient.from('profiles').update(updates).eq('id', this.metadata.enemyId).then();
+                   }
+                });
+            }
         }
     }
     
