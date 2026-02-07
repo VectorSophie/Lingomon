@@ -240,13 +240,21 @@ class BattleSystem {
     this.pTeam.forEach(u => u.maxHp = u.currentHp = getStat(u, 'hp'));
     this.eTeam.forEach(u => u.maxHp = u.currentHp = getStat(u, 'hp'));
     
+    this.battleSpeed = 1;
+
     // Check Combos & Synergies
     this.checkCombos();
     this.checkTypeSynergies();
   }
 
   getDelay(ms) {
-    return ms;
+    return ms / this.battleSpeed;
+  }
+  
+  toggleSpeed() {
+      this.battleSpeed = this.battleSpeed === 1 ? 2 : 1;
+      const btn = document.getElementById('speedBtn');
+      if (btn) btn.textContent = `${this.battleSpeed}x`;
   }
   
   checkTypeSynergies() {
@@ -436,6 +444,7 @@ class BattleSystem {
       <div class="battle-header">
         <button id="exitBattleBtn" style="background:none;border:none;cursor:pointer;">${t('battleRun')}</button>
         <span id="battleStatus">${t('battleVS')}</span>
+        <button id="speedBtn" style="background:none;border:1px solid #ccc;border-radius:4px;cursor:pointer;font-size:10px;margin-left:8px;padding:2px 6px;">1x</button>
         <button id="dlLogBtn" style="display:none; background:#eee; border:1px solid #ccc; padding:2px 8px; border-radius:4px; cursor:pointer; font-size:11px; margin-left:auto;">Save Log</button>
       </div>
       <div class="battle-field">
@@ -474,6 +483,13 @@ class BattleSystem {
     `;
     
     document.getElementById('exitBattleBtn').onclick = () => this.endBattle(false);
+    
+    const speedBtn = document.getElementById('speedBtn');
+    if (speedBtn) {
+        speedBtn.textContent = `${this.battleSpeed}x`;
+        speedBtn.onclick = () => this.toggleSpeed();
+    }
+
     const dlBtn = document.getElementById('dlLogBtn');
     if(dlBtn) dlBtn.onclick = () => this.downloadLog();
     
