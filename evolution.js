@@ -118,7 +118,8 @@ function getFusionCandidates(familyId, dex) {
     if (!familyId) return [];
     return Object.entries(dex)
         .filter(([word, info]) => info.familyId === familyId && info.evolution?.stage === 3)
-        .map(([word]) => word);
+        .map(([word]) => word)
+        .slice(0, 10);
 }
 
 if (typeof window !== 'undefined') {

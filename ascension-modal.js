@@ -3,35 +3,60 @@ const AscensionModal = {
         const overlay = document.createElement('div');
         overlay.className = 'evolution-overlay'; 
         overlay.style.zIndex = '30000'; 
-        
-        chrome.storage.local.get(['wordDex'], async (data) => {
-            const dex = data.wordDex || {};
-            const candidates = (typeof Evolution !== 'undefined') 
-                ? Evolution.getFusionCandidates(entry.familyId, dex) 
-                : [];
+        overlay.innerHTML = `
+            <div class="evolution-modal">
+                <h2 style="color: #E1BEE7;">Consulting Oracle...</h2>
+                <div class="loader"></div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        try {
+            // Oracle Preview: Fetch result BEFORE confirming
+            const res = await fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(entry.familyId)}&max=50`);
+            const data = await res.json();
+            const mythics = data.filter(w => w.word.length > 8).sort((a,b) => b.score - a.score);
+            const predictedResult = mythics.length > 0 ? mythics[0].word : "ULTRA " + entry.familyId.toUpperCase();
             
-            overlay.innerHTML = `
-                <div class="evolution-modal">
+            chrome.storage.local.get(['wordDex'], async (data) => {
+                const dex = data.wordDex || {};
+                const candidates = (typeof Evolution !== 'undefined') 
+                    ? Evolution.getFusionCandidates(entry.familyId, dex) 
+                    : [];
+
+                const modal = overlay.querySelector('.evolution-modal');
+                modal.innerHTML = `
                     <h2 style="color: #E1BEE7; text-shadow: 0 0 10px rgba(225,190,231,0.4);">${t('fusionAvailable')}</h2>
                     <p style="color: #ccc;">${t('fusionConfirm', { count: candidates.length, family: entry.familyId })}</p>
-                    <div class="fusion-list" style="margin: 20px 0; font-size: 13px; color: #888; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 12px; border: 1px dashed #444;">
-                        ${candidates.join(', ')}
+                    
+                    <div class="fusion-preview" style="margin: 15px 0; text-align: center;">
+                        <span style="font-size: 12px; color: #888;">The Oracle foresees...</span>
+                        <div style="font-size: 24px; font-weight: bold; color: #E1BEE7; margin-top: 5px;">
+                            ${predictedResult} ✧
+                        </div>
                     </div>
+
+                    <div class="fusion-list" style="margin: 10px 0; font-size: 11px; color: #666; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px; border: 1px dashed #444; max-height: 80px; overflow-y: auto;">
+                        Sacrificing: ${candidates.join(', ')}
+                    </div>
+                    
                     <div class="evo-actions">
                         <button id="btnFusionCancel" class="quiz-btn secondary">Cancel</button>
                         <button id="btnFusionConfirm" class="quiz-btn" style="background: #E1BEE7; color: #333;">⚡ FUSE! ⚡</button>
                     </div>
-                </div>
-            `;
-            
-            document.body.appendChild(overlay);
-            
-            document.getElementById('btnFusionCancel').onclick = () => overlay.remove();
-            document.getElementById('btnFusionConfirm').onclick = () => this.startFusionAnimation(entry.familyId, candidates, overlay);
-        });
+                `;
+                
+                document.getElementById('btnFusionCancel').onclick = () => overlay.remove();
+                // Pass the pre-fetched result to avoid re-fetching
+                document.getElementById('btnFusionConfirm').onclick = () => this.startFusionAnimation(entry.familyId, candidates, overlay, predictedResult);
+            });
+        } catch(e) {
+            console.error("Oracle failed", e);
+            overlay.remove();
+        }
     },
 
-    startFusionAnimation: async function(familyId, candidates, overlay) {
+    startFusionAnimation: async function(familyId, candidates, overlay, forcedResultWord = null) {
         const modal = overlay.querySelector('.evolution-modal');
         modal.innerHTML = `
             <h2 style="color: #E1BEE7;">FUSING...</h2>
@@ -46,10 +71,14 @@ const AscensionModal = {
         
         setTimeout(async () => {
             try {
-                const res = await fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(familyId)}&max=50`);
-                const data = await res.json();
-                const mythics = data.filter(w => w.word.length > 8).sort((a,b) => b.score - a.score);
-                const resultWord = mythics.length > 0 ? mythics[0].word : "ULTRA " + familyId.toUpperCase();
+                let resultWord = forcedResultWord;
+                
+                if (!resultWord) {
+                    const res = await fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(familyId)}&max=50`);
+                    const data = await res.json();
+                    const mythics = data.filter(w => w.word.length > 8).sort((a,b) => b.score - a.score);
+                    resultWord = mythics.length > 0 ? mythics[0].word : "ULTRA " + familyId.toUpperCase();
+                }
                 
                 chrome.storage.local.get(['wordDex'], (data) => {
                     const dex = data.wordDex || {};

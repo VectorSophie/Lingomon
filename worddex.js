@@ -108,7 +108,10 @@ function sortEntries(entries, sortType) {
 }
 
 function displayWordDex(sortType = 'alpha') {
-  chrome.storage.local.get(["wordDex", "achievements", "streakData", "badges"], (data) => {
+      // Save Persistent Sort
+      chrome.storage.local.set({ lastSort: currentSort });
+
+      chrome.storage.local.get(["wordDex", "achievements", "streakData", "badges"], (data) => {
     if (chrome.runtime.lastError) {
       console.error('Storage error:', chrome.runtime.lastError);
       displayError("Error loading word collection. Please try again.");
@@ -983,6 +986,15 @@ function displayError(message) {
 }
 
 function setupSortButtons() {
+    // Restore persistent sort
+    chrome.storage.local.get(['lastSort'], (data) => {
+        if (data.lastSort) {
+            currentSort = data.lastSort;
+            updateActiveSortButton(currentSort);
+            // Don't call displayWordDex here, popup initialization calls it globally
+        }
+    });
+
   const buttons = document.querySelectorAll('.sort-btn');
   buttons.forEach(btn => {
     btn.addEventListener('click', () => {
