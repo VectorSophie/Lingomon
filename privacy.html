@@ -56,49 +56,73 @@
 <body>
     <div class="container">
         <h1>Lingomon Privacy Policy</h1>
-        <p class="last-updated">Last updated: January 26, 2026</p>
-
-        <h2>Data Collection</h2>
-        <p>Lingomon collects and stores the following data:</p>
+        <p class="last-updated">Last updated: December 18, 2026</p>
+        <h2>1. Introduction</h2>
+        <p>Lingomon ("we", "our", or "us") respects your privacy. This Privacy Policy explains what information the Lingomon Chrome Extension handles, where it is sent, and how you can control it.</p>
+        <p>Lingomon works without an account. Signing in with Google is optional and only needed for the online features (profile, Battle Arena against other players, friends, history and cloud backup).</p>
+        <h2>2. Data Collection and Usage</h2>
+        <h3>2.1. Local Data Storage</h3>
+        <p>Your gameplay data is stored on your device with Chrome's <code>chrome.storage.local</code> API:</p>
         <ul>
-            <li><strong>Vocabulary:</strong> Words you select and catch from web pages.</li>
-            <li><strong>Context:</strong> The specific sentence where you found the word (saved locally to help you remember usage).</li>
-            <li><strong>Definitions:</strong> Word definitions and scientific data fetched from various external APIs.</li>
-            <li><strong>Statistics:</strong> Website domains where words were caught (saved locally to track unique site visits), your achievements, streaks, and badges.</li>
-            <li><strong>Profile:</strong> Your username, avatar preference, and battle team configuration.</li>
-            <li><strong>Language Preference:</strong> Whether you are using English or Korean mode.</li>
+            <li><strong>WordDex</strong>: each word you catch, with its definition and rarity data, the time you caught it, the <strong>website domain</strong> you caught it on (for example <code>en.wikipedia.org</code>, not the full address), and a <strong>short snippet of the surrounding page text</strong> (up to 300 characters) to show how the word was used.</li>
+            <li><strong>Statistics</strong>: achievements, streaks, badges, training (quiz) progress, and a list of the website domains where you caught words, with a word count and first/last catch time per domain.</li>
+            <li><strong>Settings</strong>: language (English/Korean), dark mode and sort order.</li>
         </ul>
-
-        <h2>Data Storage</h2>
+        <p>If you sign in, the Supabase sign-in session (access and refresh tokens) is kept in the extension's own local storage so you stay signed in.</p>
+        <h3>2.2. External API Usage</h3>
+        <p>To look up a word you catch, Lingomon sends <strong>that word</strong> to these services. No page address, page text or account information is sent to them.</p>
         <ul>
-            <li><strong>Local Storage:</strong> All gameplay data (WordDex, achievements, stats) is primarily stored locally on your device using Chrome's <code>chrome.storage.local</code> API.</li>
-            <li><strong>Cloud Sync (Optional):</strong> If you choose to enable multiplayer features, your Profile (username, avatar, battle team) and limited stats (win/loss record) are stored in our secure cloud database (Supabase).</li>
-            <li><strong>Authentication:</strong> We use an anonymous User ID generated locally. We do not collect email addresses or passwords.</li>
+            <li><strong>Free Dictionary API</strong> (api.dictionaryapi.dev): English definitions and etymology.</li>
+            <li><strong>Datamuse API</strong> (api.datamuse.com): word frequency (rarity), related words for evolutions.</li>
+            <li><strong>MyMemory Translation API</strong> (api.mymemory.translated.net): Korean mode only. Translates the word, and the English definition, example and etymology text returned by the dictionary.</li>
+            <li><strong>Korean Learners' Dictionary API</strong> (krdict.korean.go.kr): Korean mode only. Korean definitions.</li>
+            <li><strong>Context7 API</strong> (context7.com): checks whether a word is a technical/library term.</li>
+            <li><strong>PubChem (NIH)</strong> (pubchem.ncbi.nlm.nih.gov): chemistry data.</li>
+            <li><strong>Solar System OpenData</strong> (api.le-systeme-solaire.net): astronomy data.</li>
+            <li><strong>GBIF</strong> (api.gbif.org) and <strong>Paleobiology Database</strong> (paleobiodb.org): biology taxonomy data.</li>
         </ul>
-
-        <h2>Third-Party Services & APIs</h2>
-        <p>Lingomon connects to the following external services to fetch definitions and game data. <strong>No personal browsing history is sent to these services.</strong> Only the specific word you catch is transmitted.</p>
+        <p>Images are also loaded from:</p>
         <ul>
-            <li><strong>Supabase</strong> (supabase.com): Stores public profiles and matchmaking data for the Battle Arena.</li>
-            <li><strong>Dictionary API</strong> (api.dictionaryapi.dev): Provides English word definitions.</li>
-            <li><strong>Datamuse API</strong> (api.datamuse.com): Provides word frequency and related terms.</li>
-            <li><strong>PubChem (NIH)</strong> (pubchem.ncbi.nlm.nih.gov): Retrieves chemical data (formulas, molecular weight) for the Chemistry module.</li>
-            <li><strong>Solar System OpenData</strong> (api.le-systeme-solaire.net): Retrieves astronomical data for planets and stars.</li>
-            <li><strong>GBIF</strong> (api.gbif.org): Retrieves biological taxonomy data for species.</li>
-            <li><strong>StackExchange API</strong> (api.stackexchange.com): Identifies technical/IT terms and tags.</li>
-            <li><strong>Korean Learners' Dictionary API</strong> (krdict.korean.go.kr): Provides Korean definitions.</li>
-            <li><strong>DiceBear API</strong> (api.dicebear.com): Generates robot avatars based on your User ID.</li>
+            <li><strong>DiceBear API</strong> (api.dicebear.com): robot avatars. The avatar is requested with your avatar seed, which is your account's user ID unless you have picked a different avatar.</li>
+            <li><strong>Ko-fi</strong> (storage.ko-fi.com): the images of the "Support me on Ko-fi" button in the popup.</li>
         </ul>
-
-        <h2>Your Rights</h2>
+        <h3>2.3. Sign-in and Online Features (optional)</h3>
+        <p>Online features use <strong>Supabase</strong> (supabase.co) as the backend.</p>
+        <p><strong>Sign-in.</strong> "Sign in" opens Google's sign-in page through Chrome's <code>identity</code> permission (<code>chrome.identity.launchWebAuthFlow</code>). Google shares your account's <strong>email address, name and profile picture</strong> with Lingomon's Supabase authentication service, which stores them with your account and assigns it a user ID. The extension itself only reads your email address to show "Logged in as …" when you hover over the profile button; it does not save it anywhere else.</p>
+        <p><strong>What is stored in Lingomon's Supabase database when you are signed in:</strong></p>
         <ul>
-            <li>You can <strong>export</strong> your local data at any time (via Chrome Storage).</li>
-            <li>You can <strong>delete</strong> your account and cloud data by contacting us.</li>
-            <li>You can use the extension without logging in, but cloud backup and multiplayer features will be unavailable.</li>
+            <li><strong>Profile</strong>: user ID, username (initially "Trainer" plus the first characters of your user ID; you can change it), avatar seed, title, featured badge, total word count, rating, wins and losses.</li>
+            <li><strong>Automatic backup</strong>: every time you open the Profile tab (and when you press "Backup Data"), a copy of your WordDex, achievements, streaks, badges and the list of domains where you caught words is saved to your profile. This includes the caught-on domain, page-text snippet and timestamps described in 2.1. If you sign in on a browser where your WordDex is empty, this backup is restored automatically.</li>
+            <li><strong>Battle team</strong>: the words in your defense team and its power.</li>
+            <li><strong>Battle history</strong>: for each battle (online or against a bot), the opponent's name and avatar (and user ID for online opponents), both teams, the result and the rating change.</li>
+            <li><strong>Friends</strong>: friend requests and accepted friends.</li>
         </ul>
-
-        <h2>Contact</h2>
-        <p>For questions or concerns, please open an issue at: <a href="https://github.com/VectorSophie/Lingomon/issues">https://github.com/VectorSophie/Lingomon/issues</a></p>
+        <p>Rating, wins and losses are updated by the server when a battle finishes.</p>
+        <p><strong>What other players can see.</strong> Other players can find you by username (friend requests and friend battles). Matchmaking, battles, friend lists and battle history show them your username, avatar, rating and defense team.</p>
+        <h3>2.4. What we do not do</h3>
+        <ul>
+            <li>We do not sell your data or use it for advertising.</li>
+            <li>We do not collect your full browsing history. Only the domain of the page where you deliberately catch a word, and a snippet of that page's text, are recorded.</li>
+        </ul>
+        <h2>3. Permissions</h2>
+        <p>The extension requests the following permissions:</p>
+        <ul>
+            <li><strong>Context Menus</strong>: to let you right-click a selected word to "catch" it.</li>
+            <li><strong>Storage</strong>: to save your game progress locally.</li>
+            <li><strong>Identity</strong>: to run the optional Google sign-in flow.</li>
+            <li><strong>Content script on all sites</strong>: to read the word you selected and its surrounding text when you catch it, and to show the catch animation. It remembers which element you last clicked so it can take that snippet, and reads or stores nothing from a page until you catch a word.</li>
+            <li><strong>Host Permissions</strong>: to connect to the APIs listed above and to Supabase.</li>
+        </ul>
+        <h2>4. Data Security</h2>
+        <p>All network requests use HTTPS. Local data stays on your device and is protected by your browser. Cloud data is stored by Supabase; access is limited by your sign-in session and database access rules.</p>
+        <h2>5. Your Choices</h2>
+        <ul>
+            <li>You can use Lingomon without signing in; then nothing is stored in the cloud.</li>
+            <li>Uninstalling the extension deletes all local data.</li>
+            <li>To delete your account and cloud data (profile, backup, team, history and friends), open an issue on our <a href="https://github.com/VectorSophie/Lingomon/issues">GitHub Repository</a> asking for deletion. We will not ask you to post personal details publicly.</li>
+        </ul>
+        <h2>6. Contact</h2>
+        <p>If you have questions about this policy, please open an issue on our <a href="https://github.com/VectorSophie/Lingomon/issues">GitHub Repository</a>.</p>
     </div>
 </body>
 </html>

@@ -189,7 +189,7 @@ Based on linguistic analysis:
 
 Lingomon values your privacy (full policy: [PRIVACY.md](PRIVACY.md)):
 - Your WordDex and progress are stored locally in your browser (`chrome.storage.local`)
-- Signing in is optional. If you sign in with Google to use battles, profiles and friends, your profile (username, avatar seed, rating, battle team) and a backup of your WordDex/achievements are stored in Lingomon's Supabase database
+- Signing in is optional. If you sign in with Google to use battles, profiles and friends, your profile (username, avatar seed, rating, battle team) and an automatic backup of your WordDex/achievements (including the domain and page snippet saved with each word) are stored in Lingomon's Supabase database. Google shares your email address, name and picture with the Supabase sign-in service
 - Only the word you catch is sent to the lookup APIs below
 - External API calls:
   - [Free Dictionary API](https://dictionaryapi.dev/) - Word definitions and etymology (English)
