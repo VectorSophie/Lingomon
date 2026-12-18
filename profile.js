@@ -229,10 +229,16 @@ async function backupDataToCloud(data = null) {
         });
     }
 
+    // Never replace a stored backup with an empty one (e.g. a new browser before the restore has finished).
+    if (!data.wordDex || Object.keys(data.wordDex).length === 0) {
+        console.log('Local WordDex empty, skipping backup');
+        return;
+    }
+
+    // Backups live in profile_backups, which only the signed-in owner can read (profiles is public).
     const { error } = await supabaseClient
-        .from('profiles')
-        .update({ data: data })
-        .eq('id', currentUserProfile.id);
+        .from('profile_backups')
+        .upsert({ user_id: currentUserProfile.id, data: data, updated_at: new Date().toISOString() });
         
     if (error) {
         console.error('Backup failed:', error);
@@ -260,12 +266,12 @@ async function restoreDataFromCloud() {
     
     console.log('Local data empty, attempting restore from cloud...');
     
-    // Fetch profile data
+    // Fetch the private backup
     const { data, error } = await supabaseClient
-        .from('profiles')
+        .from('profile_backups')
         .select('data')
-        .eq('id', currentUserProfile.id)
-        .single();
+        .eq('user_id', currentUserProfile.id)
+        .maybeSingle();
         
     if (error || !data || !data.data) {
         console.log('No backup found or error:', error);

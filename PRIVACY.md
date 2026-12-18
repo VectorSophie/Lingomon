@@ -39,7 +39,7 @@ Online features use **Supabase** (supabase.co) as the backend.
 
 **What is stored in Lingomon's Supabase database when you are signed in:**
 *   **Profile**: user ID, username (initially "Trainer" plus the first characters of your user ID; you can change it), avatar seed, title, featured badge, total word count, rating, wins and losses.
-*   **Automatic backup**: every time you open the Profile tab (and when you press "Backup Data"), a copy of your WordDex, achievements, streaks, badges and the list of domains where you caught words is saved to your profile. This includes the caught-on domain, page-text snippet and timestamps described in 2.1. If you sign in on a browser where your WordDex is empty, this backup is restored automatically.
+*   **Automatic backup**: every time you open the Profile tab (and when you press "Backup Data"), a copy of your WordDex, achievements, streaks, badges and the list of domains where you caught words is saved to your account, where only you can read it (it is not part of your public profile). This includes the caught-on domain, page-text snippet and timestamps described in 2.1. If you sign in on a browser where your WordDex is empty, this backup is restored automatically.
 *   **Battle team**: the words in your defense team and its power.
 *   **Battle history**: for each battle (online or against a bot), the opponent's name and avatar (and user ID for online opponents), both teams, the result and the rating change.
 *   **Friends**: friend requests and accepted friends.

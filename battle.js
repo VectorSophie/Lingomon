@@ -953,10 +953,10 @@ class BattleSystem {
         }
         
         if(typeof supabaseClient !== 'undefined' && supabaseClient) {
-            // Ratings are resolved server-side (supabase/migrations/*_resolve_battle_rpc.sql): the server derives the
-            // caller from the session, applies the same formula as above to both players in one transaction, and
-            // returns the stored values. The numbers shown above are the local preview of that result.
-            this.resolveOnServer(win, change);
+            // Ratings are resolved server-side (supabase/migrations/*_lingomon_security.sql): the server derives the
+            // caller from the session, applies the same formula as above, records the battle and returns the stored
+            // values. The numbers shown above are the local preview of that result.
+            this.resolveOnServer(win);
         }
     }
     
@@ -989,48 +989,39 @@ class BattleSystem {
     URL.revokeObjectURL(url);
   }
   
-  resolveOnServer(win, localChange) {
+  resolveOnServer(win) {
     const isHuman = !this.metadata.isBot;
     if (isHuman && !this.metadata.enemyId) return;
 
-    const params = { p_won: !!win, p_opponent_id: null, p_player_power: null, p_enemy_power: null };
+    // The server writes the rating and the battle_history row (with its own rating change).
+    const params = {
+        p_won: !!win, p_opponent_id: null, p_player_power: null, p_enemy_power: null,
+        p_opponent_name: null, p_opponent_avatar: null,
+        p_player_team: this.pTeam.map(u => ({ word: u.word, rarity: u.rarity })),
+        p_opponent_team: this.eTeam.map(u => ({ word: u.word, rarity: u.rarity }))
+    };
     if (isHuman) {
         params.p_opponent_id = this.metadata.enemyId;
     } else {
         const { userPower, enemyPower } = this.getBotPowers();
         params.p_player_power = Math.round(userPower);
         params.p_enemy_power = Math.round(enemyPower);
+        params.p_opponent_name = this.metadata.enemyName || 'Wild Bot';
+        params.p_opponent_avatar = this.metadata.enemySeed || this.metadata.enemyId || 'bot';
     }
 
     return supabaseClient.rpc('resolve_battle', params).then(({ data, error }) => {
         if (error || !data) {
             console.error("Rating update failed:", error);
-            this.recordHistory(win, localChange);
             return refreshProfileStats();
         }
         // Keep the local profile in step with what the server stored.
         currentUserProfile.rating = data.rating;
         currentUserProfile.wins = data.wins;
         currentUserProfile.losses = data.losses;
-        this.recordHistory(win, data.change);
     }, (err) => {
         console.error("Rating update failed:", err);
-        this.recordHistory(win, localChange);
-    });
-  }
-
-  recordHistory(win, change) {
-    return supabaseClient.from('battle_history').insert({
-        user_id: currentUserProfile.id,
-        opponent_id: this.metadata.isBot ? null : this.metadata.enemyId,
-        opponent_name: this.metadata.enemyName || (this.metadata.isBot ? 'Wild Bot' : 'Opponent'),
-        opponent_avatar: this.metadata.enemySeed || this.metadata.enemyId || 'bot',
-        result: win ? 'win' : 'loss',
-        rating_change: change,
-        player_team: this.pTeam.map(u => ({ word: u.word, rarity: u.rarity })),
-        opponent_team: this.eTeam.map(u => ({ word: u.word, rarity: u.rarity }))
-    }).then(({error}) => {
-        if(error) console.error("History insert error:", error);
+        return refreshProfileStats();
     });
   }
 
