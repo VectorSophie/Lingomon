@@ -853,6 +853,13 @@ class BattleSystem {
     setTimeout(() => dmg.remove(), delay);
   }
   
+  // Team powers used by the bot rating formula (also sent to resolve_battle for bot battles).
+  getBotPowers() {
+    const userPower = this.pTeam.reduce((acc, w) => acc + (window.calculatePower ? window.calculatePower(w) : 0), 0);
+    const enemyPower = this.metadata.enemyPower || userPower;
+    return { userPower, enemyPower };
+  }
+
   calculateRatingChange(isWin) {
     // Current stats (already incremented before this call)
     const wins = currentUserProfile.wins || 0;
@@ -884,8 +891,7 @@ class BattleSystem {
     // Standard Logic (Post-Placement)
     if (this.metadata.isBot) {
         // Bot Logic: +2~4 based on power diff
-        const userPower = this.pTeam.reduce((acc, w) => acc + (window.calculatePower ? window.calculatePower(w) : 0), 0);
-        const enemyPower = this.metadata.enemyPower || userPower;
+        const { userPower, enemyPower } = this.getBotPowers();
         
         const adjustment = Math.round((enemyPower - userPower) / 300);
         delta = 3 + adjustment;
@@ -946,57 +952,11 @@ class BattleSystem {
              this.logMsg(`Rating: ${newRating} (${sign}${change})`);
         }
         
-        if(typeof supabaseClient !== 'undefined') {
-            const updates = { 
-                wins: currentUserProfile.wins, 
-                losses: currentUserProfile.losses,
-                rating: newRating
-            };
-            supabaseClient.from('profiles').update(updates).eq('id', currentUserProfile.id).then();
-            
-            // Record History
-            supabaseClient.from('battle_history').insert({
-                user_id: currentUserProfile.id,
-                opponent_id: this.metadata.isBot ? null : this.metadata.enemyId,
-                opponent_name: this.metadata.enemyName || (this.metadata.isBot ? 'Wild Bot' : 'Opponent'),
-                opponent_avatar: this.metadata.enemySeed || this.metadata.enemyId || 'bot',
-                result: win ? 'win' : 'loss',
-                rating_change: change,
-                player_team: this.pTeam.map(u => ({ word: u.word, rarity: u.rarity })),
-                opponent_team: this.eTeam.map(u => ({ word: u.word, rarity: u.rarity }))
-            }).then(({error}) => {
-                if(error) console.error("History insert error:", error);
-            });
-            
-            if (!this.metadata.isBot && this.metadata.enemyId) {
-                const oppWin = !win;
-                
-                const myRating = currentUserProfile.rating || 1000;
-                const theirRating = this.metadata.enemyRating || 1000;
-                
-                let oppDelta = 0;
-                const ratingDiff = myRating - theirRating;
-                const adjustment = Math.round(ratingDiff / 100);
-                oppDelta = 7 + adjustment;
-                if (oppDelta < 5) oppDelta = 5;
-                if (oppDelta > 10) oppDelta = 10;
-                
-                const oppChange = oppWin ? oppDelta : -oppDelta;
-                
-                supabaseClient.from('profiles').select('rating, wins, losses').eq('id', this.metadata.enemyId).single()
-                .then(({data: oppProfile, error}) => {
-                   if (oppProfile) {
-                       let newOppRating = (oppProfile.rating || 0) + oppChange;
-                       if (newOppRating < 0) newOppRating = 0;
-                       
-                       const updates = { rating: newOppRating };
-                       if (oppWin) updates.wins = (oppProfile.wins || 0) + 1;
-                       else updates.losses = (oppProfile.losses || 0) + 1;
-                       
-                       supabaseClient.from('profiles').update(updates).eq('id', this.metadata.enemyId).then();
-                   }
-                });
-            }
+        if(typeof supabaseClient !== 'undefined' && supabaseClient) {
+            // Ratings are resolved server-side (supabase/migrations/*_resolve_battle_rpc.sql): the server derives the
+            // caller from the session, applies the same formula as above to both players in one transaction, and
+            // returns the stored values. The numbers shown above are the local preview of that result.
+            this.resolveOnServer(win, change);
         }
     }
     
@@ -1029,6 +989,51 @@ class BattleSystem {
     URL.revokeObjectURL(url);
   }
   
+  resolveOnServer(win, localChange) {
+    const isHuman = !this.metadata.isBot;
+    if (isHuman && !this.metadata.enemyId) return;
+
+    const params = { p_won: !!win, p_opponent_id: null, p_player_power: null, p_enemy_power: null };
+    if (isHuman) {
+        params.p_opponent_id = this.metadata.enemyId;
+    } else {
+        const { userPower, enemyPower } = this.getBotPowers();
+        params.p_player_power = Math.round(userPower);
+        params.p_enemy_power = Math.round(enemyPower);
+    }
+
+    return supabaseClient.rpc('resolve_battle', params).then(({ data, error }) => {
+        if (error || !data) {
+            console.error("Rating update failed:", error);
+            this.recordHistory(win, localChange);
+            return refreshProfileStats();
+        }
+        // Keep the local profile in step with what the server stored.
+        currentUserProfile.rating = data.rating;
+        currentUserProfile.wins = data.wins;
+        currentUserProfile.losses = data.losses;
+        this.recordHistory(win, data.change);
+    }, (err) => {
+        console.error("Rating update failed:", err);
+        this.recordHistory(win, localChange);
+    });
+  }
+
+  recordHistory(win, change) {
+    return supabaseClient.from('battle_history').insert({
+        user_id: currentUserProfile.id,
+        opponent_id: this.metadata.isBot ? null : this.metadata.enemyId,
+        opponent_name: this.metadata.enemyName || (this.metadata.isBot ? 'Wild Bot' : 'Opponent'),
+        opponent_avatar: this.metadata.enemySeed || this.metadata.enemyId || 'bot',
+        result: win ? 'win' : 'loss',
+        rating_change: change,
+        player_team: this.pTeam.map(u => ({ word: u.word, rarity: u.rarity })),
+        opponent_team: this.eTeam.map(u => ({ word: u.word, rarity: u.rarity }))
+    }).then(({error}) => {
+        if(error) console.error("History insert error:", error);
+    });
+  }
+
   logMsg(msg) {
     this.logs.push(`[${new Date().toLocaleTimeString()}] ${msg}`);
     const logEl = document.getElementById('battleLog');
@@ -1040,6 +1045,19 @@ class BattleSystem {
 }
 
 let battleSystem = null;
+
+// Re-read the stored rating/record after a failed server update, so the local profile does not drift.
+function refreshProfileStats() {
+    if (typeof supabaseClient === 'undefined' || !supabaseClient || !currentUserProfile) return;
+    return supabaseClient.from('profiles').select('rating, wins, losses').eq('id', currentUserProfile.id).single()
+        .then(({ data }) => {
+            if (data) {
+                currentUserProfile.rating = data.rating;
+                currentUserProfile.wins = data.wins;
+                currentUserProfile.losses = data.losses;
+            }
+        }, () => {});
+}
 
 // Entry point for the "Battle" tab
 function startBattle() {
