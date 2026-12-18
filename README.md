@@ -3,11 +3,14 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![GitHub issues](https://img.shields.io/github/issues/VectorSophie/lingomon.svg)](https://github.com/VectorSophie/lingomon/issues)
 [![GitHub stars](https://img.shields.io/github/stars/VectorSophie/lingomon.svg)](https://github.com/VectorSophie/lingomon/stargazers)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Lingomon-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/lingomon/panaoaejgjhkibbdmghgbgkmmkmcnkbo)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](http://makeapullrequest.com)
 
 ![Lingomon Icon](lingomon.png)
 
 Welcome to Lingomon, the browser extension that turns vocabulary building into an adventure! Every new word you encounter becomes a collectible creature in your personal WordDex.
+
+**[Get Lingomon on the Chrome Web Store](https://chromewebstore.google.com/detail/lingomon/panaoaejgjhkibbdmghgbgkmmkmcnkbo)**
 
 ## What is Lingomon?
 
@@ -40,25 +43,30 @@ Lingomon is an educational browser extension that makes learning new words fun a
 - **Evolution System(v1.8.2):** Train words in quiz to level them up and evolve into stronger forms (Bronze ★, Silver ★★, Gold ★★★)!
 - **Daily Training(v1.8.2):** Earn SRS (Spaced Repetition System) XP to make words battle-ready.
 - **Tech Cards 2.0(v1.8.2):** Matrix-themed cards for programming terms, powered by Semantic Context7 AI.
+- **Family Fusion (Ascension):** Collect 5 Gold ★★★ words from the same word family to fuse them into an ascended form!
+- **Battle Speed Toggle:** Watch battles at 1x or 2x speed.
+- **Friends:** Send and accept friend requests from your Profile.
 
 ## Want Your Language in Lingomon?
 
 **No coding required!** Help me add support for your language:
 
-1. Fill out the [Language Request Template](.github\ISSUE_TEMPLATE\language_request.md)
+1. Fill out the [Language Request Template](.github/ISSUE_TEMPLATE/language_request.md)
 2. Research free dictionary APIs (I'll guide you!)
 3. Submit as a [GitHub issue](https://github.com/VectorSophie/lingomon/issues/new?template=language_request.md)
 4. I implement it and credit you!
 
 **Priority Languages:** Spanish, French, German, Japanese, Portuguese, Arabic, Chinese, Hindi, Russian
 
-See [How to Request a Language](.github\ISSUE_TEMPLATE\language_request.md) for detailed instructions.
+See [How to Request a Language](.github/ISSUE_TEMPLATE/language_request.md) for detailed instructions.
 
 ## Installation
 
 ### From Web Store (Recommended)
-- **Chrome/Edge/Brave:** Coming soon to Chrome Web Store
-- **Firefox:** Coming soon to Firefox Add-ons
+- **Chrome/Edge/Brave (and other Chromium browsers):** [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/lingomon/panaoaejgjhkibbdmghgbgkmmkmcnkbo)
+- **Firefox:** Not available yet. Lingomon is currently built for Chromium browsers (Manifest V3 service worker + `chrome.identity`).
+
+> The Web Store build can lag a little behind this repository. The version in [`manifest.json`](manifest.json) is the latest source version.
 
 ### From Source (Developers)
 1. Download or clone this repository
@@ -66,21 +74,33 @@ See [How to Request a Language](.github\ISSUE_TEMPLATE\language_request.md) for 
    git clone https://github.com/VectorSophie/lingomon.git
    cd lingomon
    ```
-2. Copy `config.example.js` to `config.js` (for Korean API support)
+2. Copy `config.example.js` to `config.js` and fill in the keys you need (`config.js` is git-ignored). Every key is optional: without one, that feature is simply skipped.
+
+   | Key | Used for |
+   |-----|----------|
+   | `KOREAN_API_KEY` | Korean Learners' Dictionary (krdict) lookups in Korean mode |
+   | `SUPABASE_URL`, `SUPABASE_KEY` | Google sign-in, profiles, friends, battles and cloud backup |
+   | `ASTRO_API_KEY` | Solar System OpenData (planet/moon cards) |
+   | `TECH_API_KEY` | Context7 search for Tech Cards |
+
+   The Supabase database schema is not included in this repository, so online features need your own Supabase project with matching tables (`profiles`, `battle_teams`, `battle_history`, `friendships`, `notifications`).
 3. Open your browser's extension page:
    - Chrome: Navigate to `chrome://extensions/`
-   - Firefox: Navigate to `about:debugging#/runtime/this-firefox`
    - Edge: Navigate to `edge://extensions/`
-4. Enable "Developer mode" (toggle in the top right)
-5. Click "Load unpacked" (Chrome/Edge) or "Load Temporary Add-on" (Firefox)
+   - Brave: Navigate to `brave://extensions/`
+4. Enable "Developer mode"
+5. Click "Load unpacked"
 6. Select the Lingomon folder
 7. The Lingomon icon should appear in your browser toolbar!
 
+There is no build step: the extension is plain JavaScript loaded directly by the browser.
+
 ## How to Use
 
-1. **Catch a word**: Right-click on any word while browsing and select "Catch this word!"
+1. **Catch a word**: Select a word on any page, right-click it and choose `Catch '<word>'`
 2. **View your WordDex**: Click the Lingomon icon in your browser toolbar
 3. **Watch your collection grow**: Each word shows its rarity tier with a beautiful color
+4. **Train and battle**: Use the **Quiz** tab to train and evolve words, then use the **Sign in** button (Google) in the popup header and the **Battle** tab to build a team and battle other catchers
 
 ## Rarity Tiers
 
@@ -167,9 +187,10 @@ Based on linguistic analysis:
 
 ## Privacy
 
-Lingomon values your privacy:
-- All data is stored locally in your browser
-- No personal information is collected or transmitted
+Lingomon values your privacy (full policy: [PRIVACY.md](PRIVACY.md)):
+- Your WordDex and progress are stored locally in your browser (`chrome.storage.local`)
+- Signing in is optional. If you sign in with Google to use battles, profiles and friends, your profile (username, avatar seed, rating, battle team) and a backup of your WordDex/achievements are stored in Lingomon's Supabase database
+- Only the word you catch is sent to the lookup APIs below
 - External API calls:
   - [Free Dictionary API](https://dictionaryapi.dev/) - Word definitions and etymology (English)
   - [Datamuse API](https://www.datamuse.com/api/) - Real-time word frequency data (English)
@@ -180,7 +201,15 @@ Lingomon values your privacy:
   - [GBIF API](https://www.gbif.org/) - Biological species data
   - [PubChem API](https://pubchem.ncbi.nlm.nih.gov/) - Chemical element data
   - [Solar System OpenData](https://api.le-systeme-solaire.net/) - Planet/Moon data
+  - [Supabase](https://supabase.com/) - Optional sign-in, battles, profiles and cloud backup
 - Fallback: Local frequency database used when APIs are unavailable
+
+### Permissions
+- `contextMenus` - the "Catch" right-click menu
+- `storage` - saving your WordDex locally
+- `identity` - optional Google sign-in for online features
+- Host permissions - only the APIs listed above
+- A content script runs on all pages to show the catch popup
 
 ## Contributing
 
@@ -206,7 +235,8 @@ Want to contribute code? Check out the guide:
 ### Other Ways to Help
 - Star this repo
 - Share with friends
-- Write a review on the Chrome Web Store (https://chromewebstore.google.com/detail/lingomon/panaoaejgjhkibbdmghgbgkmmkmcnkbo?hl=ko&utm_source=ext_sidebar)
+- Write a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/lingomon/panaoaejgjhkibbdmghgbgkmmkmcnkbo)
+
 Read the full [Contributing Guide](.github/CONTRIBUTING.md) for more details.
 
 ## Contributors
